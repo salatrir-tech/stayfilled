@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayFilled: keep the visitor's place in a form, including the code field</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0 auto; padding: 28px 18px 60px; max-width: 760px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  h2 { font-size: 1.05rem; margin: 30px 0 8px; }
+  .lead { opacity: .85; margin: 0 0 18px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
+  pre { background: rgba(128,128,128,.12); padding: 12px; border-radius: 8px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(128,128,128,.25); vertical-align: top; }
+  a.button { display: inline-block; margin: 6px 8px 0 0; padding: 9px 14px; border-radius: 8px; border: 1px solid #2563eb; color: #2563eb; text-decoration: none; font-weight: 600; }
+  .muted { opacity: .8; font-size: .92rem; }
+</style>
+</head>
+<body>
+<h1>StayFilled</h1>
+<p class="lead">BETA. A small hosted service plus a drop-in snippet that keeps a visitor's typed values, including the one-time code, when the page reloads or a phone throws the tab away.</p>
+
+<p><a class="button" href="/demo">Open the demo form</a><a class="button" href="/keep.js">Read the snippet</a></p>
+
+<h2>What it does</h2>
+<p>The snippet watches the fields you mark, saves what was typed, and puts it back when the page loads again. It saves in the browser first, and also sends a copy to this service so the values survive a discarded tab, a private window, or a reload in a fresh tab. The code field is saved the moment it reaches four digits, because that is the field people abandon when they switch apps to read a message.</p>
+
+<h2>What it does not do</h2>
+<p>It does not read SMS, WhatsApp or email, and it does not fill a code the visitor never typed. It does not verify codes, and it does not store anything on your own server. The service keeps ciphertext in memory only: values are encrypted in the browser with AES-GCM, the key stays in the browser, and every copy expires. State is lost if the free host restarts or sleeps, so treat it as a short-lived convenience, not a record.</p>
+
+<h2>API surface</h2>
+<table>
+  <tr><th>Method</th><th>Path</th><th>What it does</th></tr>
+  <tr><td>POST</td><td>/v1/sessions</td><td>Creates a session. Returns <code>session_id</code> (32 hex characters), <code>ttl_seconds</code>, <code>expires_at</code>.</td></tr>
+  <tr><td>PUT</td><td>/v1/sessions/{id}/state</td><td>Saves ciphertext. Body <code>{"blob": "&lt;base64&gt;", "iv": "&lt;base64&gt;"}</code>, blob at most 8192 bytes. Returns <code>saved_at</code>, <code>expires_at</code>, <code>bytes</code>.</td></tr>
+  <tr><td>GET</td><td>/v1/sessions/{id}/state</td><td>Returns the stored ciphertext and extends the expiry. 404 once it expires or was never written.</td></tr>
+  <tr><td>DELETE</td><td>/v1/sessions/{id}</td><td>Drops the session and its state.</td></tr>
+  <tr><td>GET</td><td>/health</td><td>Liveness, uptime, sessions in memory, configured TTLs.</td></tr>
+</table>
+<p class="muted">Every response uses one envelope: <code>{"success": true|false, "data": ..., "error": null|{"code","message"}}</code>. Paid calls go through the RapidAPI gateway with <code>X-RapidAPI-Key</code>; the service itself refuses direct calls once the gateway secret is set. The open <code>/demo/v1</code> namespace mirrors the same routes for the demo page.</p>
+
+<h2>Drop it in</h2>
+<pre>&lt;script src="https://stayfilled.onrender.com/keep.js"
+        data-endpoint="https://stayfilled.onrender.com"
+        data-scope="v1"
+        data-api-key="YOUR-RAPIDAPI-KEY"
+        data-key="signup"&gt;&lt;/script&gt;</pre>
+<p class="muted">Then either mark one form with <code>data-key</code> naming it, or call <code>StayFilled.save()</code>, <code>StayFilled.restore()</code> and <code>StayFilled.clear()</code> yourself. Password fields are skipped unless you opt in with <code>data-include-password="true"</code>.</p>
+
+<h2>Limits</h2>
+<p class="muted">30 minute expiry per session (10 minutes in the demo namespace), 8 KB of ciphertext per session, in-memory storage with a cap of 20,000 sessions, 60 requests a minute per address in the demo namespace. The free host may sleep, so the first call after a pause can take about a minute.</p>
+</body>
+</html>

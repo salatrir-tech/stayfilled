@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayFilled demo: keep your place in a form, including the code field</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 24px 18px 60px; max-width: 760px; }
+  h1 { font-size: 1.4rem; margin: 0 0 6px; }
+  h2 { font-size: 1rem; margin: 28px 0 8px; }
+  p.lead { margin: 0 0 18px; opacity: .8; }
+  form { border: 1px solid rgba(128,128,128,.35); border-radius: 10px; padding: 16px; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: .92rem; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; border: 1px solid rgba(128,128,128,.5); border-radius: 8px; background: transparent; color: inherit; }
+  input[inputmode="numeric"] { letter-spacing: .35em; font-size: 1.25rem; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  button { font: inherit; padding: 9px 14px; border-radius: 8px; border: 1px solid rgba(128,128,128,.5); background: transparent; color: inherit; cursor: pointer; }
+  button.primary { border-color: #2563eb; color: #2563eb; font-weight: 600; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
+  pre { background: rgba(128,128,128,.12); padding: 12px; border-radius: 8px; overflow-x: auto; }
+  .log { margin-top: 18px; font-family: ui-monospace, Menlo, monospace; font-size: .8rem; white-space: pre-wrap; opacity: .85; }
+  .note { font-size: .9rem; opacity: .85; }
+  ol { padding-left: 20px; }
+</style>
+</head>
+<body>
+<h1>StayFilled demo</h1>
+<p class="lead">A form that keeps what the visitor typed, including the one-time code, when the page reloads or the tab is thrown away.</p>
+
+<form id="signup" novalidate>
+  <label for="name">Full name</label>
+  <input id="name" name="name" autocomplete="name" placeholder="Amina Benali">
+
+  <label for="email">Email</label>
+  <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+
+  <label for="code">Code we sent by SMS, WhatsApp or email</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" data-sf-code="1" maxlength="6" placeholder="123456">
+
+  <label for="note">Anything else</label>
+  <textarea id="note" name="note" rows="2" placeholder="Optional"></textarea>
+
+  <div class="row">
+    <button type="button" class="primary" id="reload">Reload the page</button>
+    <button type="button" id="server">Drop the browser copy, restore from the server</button>
+    <button type="button" id="wipe">Clear everything</button>
+  </div>
+</form>
+
+<div class="log" id="log">ready</div>
+
+<h2>How to see it work</h2>
+<ol>
+  <li>Type a name, an email and a few digits of the code.</li>
+  <li>Press <strong>Reload the page</strong>. Everything comes back. On a phone, switch to the Messages app to read a code and come back: iOS often discards the tab, and the fields still come back.</li>
+  <li>Press <strong>Drop the browser copy, restore from the server</strong> to prove the server copy works on its own (it holds ciphertext only).</li>
+  <li>Press <strong>Clear everything</strong> to remove both copies.</li>
+</ol>
+<p class="note">This demo writes to the open <code>/demo/v1</code> namespace: 10 minute expiry, 60 requests a minute per address. The paid <code>/v1</code> namespace keeps state for 30 minutes and is reached through the RapidAPI gateway. State lives in memory on a free host, so it is lost if the host restarts or sleeps.</p>
+
+<h2>What the page uses</h2>
+<pre>&lt;script src="/keep.js"
+        data-endpoint="https://stayfilled.onrender.com"
+        data-scope="v1"
+        data-api-key="YOUR-RAPIDAPI-KEY"
+        data-key="signup"&gt;&lt;/script&gt;</pre>
+
+<script src="/keep.js" data-endpoint="same" data-scope="demo/v1" data-key="signup-demo" data-debug="true"></script>
+<script>
+  (function () {
+    var log = document.getElementById('log');
+    function line(text) {
+      log.textContent = new Date().toISOString().slice(11, 19) + '  ' + text + '\n' + log.textContent;
+    }
+    line('snippet loaded; endpoint ' + (window.StayFilled.endpoint || '(browser only)'));
+
+    document.getElementById('reload').addEventListener('click', function () {
+      window.StayFilled.flush();
+      line('flushed, reloading');
+      setTimeout(function () { location.reload(); }, 250);
+    });
+
+    document.getElementById('server').addEventListener('click', function () {
+      try { localStorage.removeItem('sf.state:signup-demo'); } catch (e) {}
+      document.querySelectorAll('#signup input, #signup textarea').forEach(function (el) { el.value = ''; });
+      line('browser copy removed; asking the server');
+      window.StayFilled.restore().then(function (n) { line('restored ' + n + ' fields from the server copy'); });
+    });
+
+    document.getElementById('wipe').addEventListener('click', function () {
+      window.StayFilled.clear().then(function () {
+        document.querySelectorAll('#signup input, #signup textarea').forEach(function (el) { el.value = ''; });
+        line('cleared browser and server copies');
+      });
+    });
+  })();
+</script>
+</body>
+</html>

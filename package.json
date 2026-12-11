@@ -1,0 +1,15 @@
+{
+  "name": "stayfilled",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Keeps a visitor's place in a form, including the one-time code field.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
